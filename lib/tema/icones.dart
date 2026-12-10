@@ -1,0 +1,62 @@
+// Gerado a partir do Lucide 0.468.0 (ISC License) — https://lucide.dev
+import 'package:flutter/widgets.dart';
+
+/// Ícones Lucide usados no Saldo (fonte em assets/fonts/lucide.ttf).
+abstract final class Lucide {
+  static const IconData house = IconData(0xe0f8, fontFamily: 'Lucide');
+  static const IconData receiptText = IconData(0xe5b0, fontFamily: 'Lucide');
+  static const IconData calendarClock = IconData(0xe303, fontFamily: 'Lucide');
+  static const IconData target = IconData(0xe183, fontFamily: 'Lucide');
+  static const IconData ellipsis = IconData(0xe0ba, fontFamily: 'Lucide');
+  static const IconData upload = IconData(0xe19d, fontFamily: 'Lucide');
+  static const IconData plus = IconData(0xe140, fontFamily: 'Lucide');
+  static const IconData search = IconData(0xe154, fontFamily: 'Lucide');
+  static const IconData chevronLeft = IconData(0xe072, fontFamily: 'Lucide');
+  static const IconData chevronRight = IconData(0xe073, fontFamily: 'Lucide');
+  static const IconData trash2 = IconData(0xe18d, fontFamily: 'Lucide');
+  static const IconData check = IconData(0xe070, fontFamily: 'Lucide');
+  static const IconData x = IconData(0xe1b1, fontFamily: 'Lucide');
+  static const IconData utensils = IconData(0xe2f5, fontFamily: 'Lucide');
+  static const IconData shoppingCart = IconData(0xe15f, fontFamily: 'Lucide');
+  static const IconData car = IconData(0xe1d4, fontFamily: 'Lucide');
+  static const IconData fileText = IconData(0xe0d0, fontFamily: 'Lucide');
+  static const IconData heartPulse = IconData(0xe371, fontFamily: 'Lucide');
+  static const IconData graduationCap = IconData(0xe233, fontFamily: 'Lucide');
+  static const IconData partyPopper = IconData(0xe346, fontFamily: 'Lucide');
+  static const IconData shoppingBag = IconData(0xe15e, fontFamily: 'Lucide');
+  static const IconData tv = IconData(0xe194, fontFamily: 'Lucide');
+  static const IconData landmark = IconData(0xe239, fontFamily: 'Lucide');
+  static const IconData briefcase = IconData(0xe066, fontFamily: 'Lucide');
+  static const IconData piggyBank = IconData(0xe13d, fontFamily: 'Lucide');
+  static const IconData arrowLeftRight = IconData(0xe249, fontFamily: 'Lucide');
+  static const IconData trendingUp = IconData(0xe190, fontFamily: 'Lucide');
+  static const IconData creditCard = IconData(0xe0ae, fontFamily: 'Lucide');
+  static const IconData tag = IconData(0xe182, fontFamily: 'Lucide');
+  static const IconData cloud = IconData(0xe08c, fontFamily: 'Lucide');
+  static const IconData cloudOff = IconData(0xe091, fontFamily: 'Lucide');
+  static const IconData cloudUpload = IconData(0xe095, fontFamily: 'Lucide');
+  static const IconData cloudDownload = IconData(0xe08d, fontFamily: 'Lucide');
+  static const IconData arrowUpRight = IconData(0xe051, fontFamily: 'Lucide');
+  static const IconData arrowDownLeft = IconData(0xe047, fontFamily: 'Lucide');
+  static const IconData wallet = IconData(0xe203, fontFamily: 'Lucide');
+  static const IconData calendar = IconData(0xe067, fontFamily: 'Lucide');
+  static const IconData eye = IconData(0xe0be, fontFamily: 'Lucide');
+  static const IconData eyeOff = IconData(0xe0bf, fontFamily: 'Lucide');
+  static const IconData circleHelp = IconData(0xe082, fontFamily: 'Lucide');
+  static const IconData wandSparkles = IconData(0xe35a, fontFamily: 'Lucide');
+  static const IconData triangleAlert = IconData(0xe192, fontFamily: 'Lucide');
+  static const IconData minus = IconData(0xe11f, fontFamily: 'Lucide');
+  static const IconData pencil = IconData(0xe1f8, fontFamily: 'Lucide');
+  static const IconData chartPie = IconData(0xe06f, fontFamily: 'Lucide');
+  static const IconData chartColumn = IconData(0xe2a2, fontFamily: 'Lucide');
+  static const IconData fileSpreadsheet = IconData(0xe326, fontFamily: 'Lucide');
+  static const IconData copy = IconData(0xe0a2, fontFamily: 'Lucide');
+  static const IconData refreshCw = IconData(0xe148, fontFamily: 'Lucide');
+  static const IconData listFilter = IconData(0xe464, fontFamily: 'Lucide');
+  static const IconData sheet = IconData(0xe15a, fontFamily: 'Lucide');
+  static const IconData circleCheck = IconData(0xe225, fontFamily: 'Lucide');
+  static const IconData bell = IconData(0xe05d, fontFamily: 'Lucide');
+  static const IconData coins = IconData(0xe09b, fontFamily: 'Lucide');
+  static const IconData sparkles = IconData(0xe416, fontFamily: 'Lucide');
+  static const IconData info = IconData(0xe0fe, fontFamily: 'Lucide');
+}

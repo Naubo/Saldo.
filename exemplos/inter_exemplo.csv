@@ -1,0 +1,8 @@
+Extrato Conta Corrente
+Conta ;12345678
+Período ;01/12/2026 a 09/12/2026
+
+Data Lançamento;Histórico;Descrição;Valor;Saldo
+02/12/2026;Pix enviado ;Fulano;-50,00;950,00
+04/12/2026;Compra no debito;UBER *TRIP;-23,45;926,55
+06/12/2026;Pix recebido;Cliente;1.234,56;2.161,11
