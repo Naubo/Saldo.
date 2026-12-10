@@ -1,0 +1,51 @@
+name: financas_app
+description: Saldo — organizador financeiro pessoal com importação de extratos (OFX/XML/CSV) e sincronização com Google Planilhas.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  provider: ^6.1.2
+  path_provider: ^2.1.4
+  file_picker: ^8.1.2
+  http: ^1.2.2
+  fl_chart: ^0.69.0
+  xml: ^6.5.0
+  intl: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icone/icone.png
+  adaptive_icon_background: "#176B50"
+  adaptive_icon_foreground: assets/icone/icone_frente.png
+  min_sdk_android: 21
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: Lucide
+      fonts:
+        - asset: assets/fonts/lucide.ttf
