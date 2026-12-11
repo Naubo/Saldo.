@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -14,11 +13,14 @@ import 'comum.dart';
 
 Future<void> importarArquivo(BuildContext context) async {
   final e = context.read<AppEstado>();
-  final res = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
-  if (res == null || res.files.isEmpty) return;
-  final f = res.files.single;
-  Uint8List? bytes = f.bytes;
-  if (bytes == null && f.path != null) bytes = await File(f.path!).readAsBytes();
+  final f = await FilePicker.pickFile(type: FileType.any);
+  if (f == null) return;
+  Uint8List? bytes;
+  try {
+    bytes = await f.readAsBytes();
+  } catch (_) {
+    bytes = null;
+  }
   if (!context.mounted) return;
   if (bytes == null) {
     avisar(context, 'Não consegui abrir o arquivo.');
