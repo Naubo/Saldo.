@@ -98,10 +98,6 @@ ThemeData saldoTema() {
     scaffoldBackgroundColor: SaldoCores.fundo,
     splashFactory: InkRipple.splashFactory,
     visualDensity: VisualDensity.standard,
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: ZoomPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    }),
     appBarTheme: AppBarTheme(
       backgroundColor: SaldoCores.fundo,
       foregroundColor: SaldoCores.texto,
