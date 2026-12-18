@@ -1,3 +1,4 @@
+import 'servicos/classificador.dart';
 import 'util/formatos.dart';
 
 double _num(dynamic v) {
@@ -24,9 +25,13 @@ class Transacao {
   String descricao;
   double valor;
   String categoria;
-  String conta;
+  String banco; // Itaú, Nubank...
+  String meio; // Crédito, Débito, Pix...
   String origem; // manual | ofx | csv | xml | planilha
   String obs;
+  int parcelaNum; // 0 = não parcelado
+  int parcelaTotal;
+  String grupo; // liga todas as parcelas da mesma compra
 
   Transacao({
     required this.id,
@@ -34,12 +39,24 @@ class Transacao {
     required this.descricao,
     required this.valor,
     required this.categoria,
-    this.conta = '',
+    this.banco = '',
+    this.meio = '',
     this.origem = 'manual',
     this.obs = '',
+    this.parcelaNum = 0,
+    this.parcelaTotal = 0,
+    this.grupo = '',
   });
 
   bool get entrada => valor > 0;
+  bool get parcelada => parcelaTotal > 1 && parcelaNum >= 1;
+  bool get credito => meio == 'Crédito';
+
+  /// "Itaú Crédito", "Nubank Pix"...
+  String get conta => [banco, meio].where((e) => e.isNotEmpty).join(' ');
+
+  /// "3/10" (vazio se não for parcelada).
+  String get parcelaTexto => parcelada ? '$parcelaNum/$parcelaTotal' : '';
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -48,27 +65,47 @@ class Transacao {
         'valor': valor,
         'categoria': categoria,
         'conta': conta,
+        'banco': banco,
+        'meio': meio,
         'origem': origem,
         'obs': obs,
+        'parcelaNum': parcelaNum,
+        'parcelaTotal': parcelaTotal,
+        'grupo': grupo,
       };
 
   Map<String, dynamic> paraPlanilha() => {
         ...toJson(),
         'tipo': entrada ? 'entrada' : 'saida',
         'mes': chaveMes(data),
+        'parcela': parcelaTexto,
       };
 
   factory Transacao.fromJson(Map<String, dynamic> j) {
     final valor = _num(j['valor']);
+    final descricao = _txt(j['descricao'], 'Sem descrição');
+    var banco = _txt(j['banco']);
+    var meio = _txt(j['meio']);
+    if (banco.isEmpty && meio.isEmpty) {
+      // Dados antigos: só existia "conta" ("Nubank", "Nubank Cartão"...).
+      final antiga = _txt(j['conta']);
+      final cartao = normalizar(antiga).contains('cartao');
+      banco = antiga.replaceAll(RegExp(r'\s*Cart[ãa]o\s*', caseSensitive: false), '').trim();
+      meio = detectarMeio(descricao, cartao: cartao);
+    }
     return Transacao(
       id: _txt(j['id'], novoId()),
       data: parseDataTexto(_txt(j['data'])) ?? DateTime.now(),
-      descricao: _txt(j['descricao'], 'Sem descrição'),
+      descricao: descricao,
       valor: valor,
       categoria: _txt(j['categoria'], valor > 0 ? 'Outras receitas' : 'Outros'),
-      conta: _txt(j['conta']),
+      banco: banco,
+      meio: meio,
       origem: _txt(j['origem'], 'manual'),
       obs: _txt(j['obs']),
+      parcelaNum: _num(j['parcelaNum']).round(),
+      parcelaTotal: _num(j['parcelaTotal']).round(),
+      grupo: _txt(j['grupo']),
     );
   }
 }
@@ -84,6 +121,11 @@ class Previsto {
   String mes; // mês do lançamento (ou mês de início, se recorrente) — "2026-12"
   String mesFim; // se recorrente: primeiro mês em que NÃO vale mais ('' = sem fim)
   Set<String> mesesPagos;
+  String banco;
+  String meio;
+  int parcelaNum; // parcela deste mês (0 = não é parcela)
+  int parcelaTotal;
+  String grupo;
 
   Previsto({
     required this.id,
@@ -95,9 +137,18 @@ class Previsto {
     required this.mes,
     this.mesFim = '',
     Set<String>? mesesPagos,
+    this.banco = '',
+    this.meio = '',
+    this.parcelaNum = 0,
+    this.parcelaTotal = 0,
+    this.grupo = '',
   }) : mesesPagos = mesesPagos ?? <String>{};
 
   bool get entrada => valor > 0;
+  bool get parcelada => parcelaTotal > 1 && parcelaNum >= 1;
+  bool get credito => meio == 'Crédito';
+  String get conta => [banco, meio].where((e) => e.isNotEmpty).join(' ');
+  String get parcelaTexto => parcelada ? '$parcelaNum/$parcelaTotal' : '';
 
   bool ativoEm(String chave) {
     if (!recorrente) return chave == mes;
@@ -117,12 +168,18 @@ class Previsto {
         'mes': mes,
         'mesFim': mesFim,
         'mesesPagos': mesesPagos.toList()..sort(),
+        'banco': banco,
+        'meio': meio,
+        'parcelaNum': parcelaNum,
+        'parcelaTotal': parcelaTotal,
+        'grupo': grupo,
       };
 
   Map<String, dynamic> paraPlanilha() => {
         ...toJson(),
         'tipo': entrada ? 'entrada' : 'saida',
         'mesesPagos': (mesesPagos.toList()..sort()).join(','),
+        'parcela': parcelaTexto,
       };
 
   factory Previsto.fromJson(Map<String, dynamic> j) {
@@ -145,6 +202,11 @@ class Previsto {
       mes: sete(_txt(j['mes'], chaveMes(DateTime.now()))),
       mesFim: sete(_txt(j['mesFim'])),
       mesesPagos: conjunto,
+      banco: _txt(j['banco']),
+      meio: _txt(j['meio']),
+      parcelaNum: _num(j['parcelaNum']).round(),
+      parcelaTotal: _num(j['parcelaTotal']).round(),
+      grupo: _txt(j['grupo']),
     );
   }
 }

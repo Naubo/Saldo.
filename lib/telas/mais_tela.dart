@@ -54,8 +54,16 @@ class _MaisTelaState extends State<MaisTela> {
       return;
     }
     try {
-      await PlanilhaSync.testar(url, _token.text.trim());
-      if (mounted) avisar(context, 'Conectado à planilha! ✅');
+      final r = await PlanilhaSync.testar(url, _token.text.trim());
+      final versao = (r['versao'] is num) ? (r['versao'] as num).toInt() : 1;
+      if (mounted) {
+        avisar(
+          context,
+          versao < 2
+              ? 'Conectado, mas o Code.gs está desatualizado. Cole o novo código e publique uma nova versão (banco, tipo, parcelas e cartões).'
+              : 'Conectado à planilha! ✅',
+        );
+      }
     } catch (err) {
       if (mounted) avisar(context, 'Não conectou: ${_limpar(err)}');
     }

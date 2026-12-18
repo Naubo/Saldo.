@@ -94,6 +94,8 @@ class _ItemPrevisto extends StatelessWidget {
       subtitle: Text([
         'Dia ${p.dia}',
         p.categoria,
+        if (p.parcelada) 'parcela ${p.parcelaTexto}',
+        if (p.conta.isNotEmpty) p.conta,
         if (p.recorrente) 'todo mês',
         if (pago) (p.entrada ? 'recebido' : 'pago'),
       ].join(' · ')),
@@ -127,6 +129,8 @@ class _PrevistoFormState extends State<PrevistoForm> {
   bool _entrada = false;
   bool _recorrente = true;
   String _categoria = 'Outros';
+  String _banco = '';
+  String _meio = '';
 
   @override
   void initState() {
@@ -139,6 +143,8 @@ class _PrevistoFormState extends State<PrevistoForm> {
       _valor.text = fmtNumero(p.valor.abs());
       _desc.text = p.descricao;
       _dia.text = p.dia.toString();
+      _banco = p.banco;
+      _meio = p.meio;
     } else {
       _dia.text = '10';
     }
@@ -167,6 +173,11 @@ class _PrevistoFormState extends State<PrevistoForm> {
       mes: o?.mes ?? e.chave,
       mesFim: o?.mesFim ?? '',
       mesesPagos: o?.mesesPagos,
+      banco: _banco,
+      meio: _meio,
+      parcelaNum: o?.parcelaNum ?? 0,
+      parcelaTotal: o?.parcelaTotal ?? 0,
+      grupo: o?.grupo ?? '',
     ));
     Navigator.pop(context);
   }
@@ -174,7 +185,22 @@ class _PrevistoFormState extends State<PrevistoForm> {
   Future<void> _excluir() async {
     final e = context.read<AppEstado>();
     final p = widget.original!;
-    if (!p.recorrente) {
+    if (p.parcelada) {
+      final escolha = await showDialog<int>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Excluir parcela'),
+          content: Text('"${p.descricao}" · parcela ${p.parcelaTexto}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+            TextButton(onPressed: () => Navigator.pop(c, 1), child: const Text('Só esta')),
+            FilledButton(onPressed: () => Navigator.pop(c, 2), child: const Text('Esta e as próximas')),
+          ],
+        ),
+      );
+      if (escolha == null) return;
+      e.removerParcelas(p, aPartirDesta: escolha == 2);
+    } else if (!p.recorrente) {
       final ok = await confirmar(context, 'Excluir previsto?', p.descricao, ok: 'Excluir');
       if (!ok) return;
       e.removerPrevisto(p.id);
@@ -276,6 +302,21 @@ class _PrevistoFormState extends State<PrevistoForm> {
                 if (c != null) setState(() => _categoria = c);
               },
             ),
+            SeletorConta(
+              banco: _banco,
+              meio: _meio,
+              aoMudarBanco: (b) => setState(() => _banco = b),
+              aoMudarMeio: (m) => setState(() => _meio = m),
+            ),
+            if (widget.original?.parcelada ?? false)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Parcela ${widget.original!.parcelaTexto} de uma compra parcelada.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _recorrente,

@@ -1,5 +1,5 @@
 /**
- * Minhas Finanças — API para o Google Planilhas
+ * Saldo — API para o Google Planilhas
  *
  * Como usar:
  *  1. Crie uma planilha nova no Google Planilhas.
@@ -15,24 +15,36 @@
 
 const TOKEN = 'TROQUE-POR-UM-TEXTO-SECRETO';
 
+// Versão do script (o app avisa se a sua planilha estiver com uma versão antiga).
+const VERSAO = 2;
+
 const ESTRUTURA = {
   Transacoes: {
     chave: 'transacoes',
-    colunas: ['id', 'data', 'descricao', 'valor', 'tipo', 'categoria', 'conta', 'origem', 'obs', 'mes'],
+    colunas: ['id', 'data', 'descricao', 'valor', 'tipo', 'categoria', 'conta', 'origem', 'obs', 'mes',
+      'banco', 'meio', 'parcela', 'parcelaNum', 'parcelaTotal', 'grupo'],
     datas: ['data'],
     moedas: ['valor'],
-    numeros: [],
+    numeros: ['parcelaNum', 'parcelaTotal'],
   },
   Previstos: {
     chave: 'previstos',
-    colunas: ['id', 'descricao', 'valor', 'tipo', 'categoria', 'dia', 'recorrente', 'mes', 'mesFim', 'mesesPagos'],
+    colunas: ['id', 'descricao', 'valor', 'tipo', 'categoria', 'dia', 'recorrente', 'mes', 'mesFim', 'mesesPagos',
+      'banco', 'meio', 'parcela', 'parcelaNum', 'parcelaTotal', 'grupo'],
     datas: [],
     moedas: ['valor'],
-    numeros: ['dia'],
+    numeros: ['dia', 'parcelaNum', 'parcelaTotal'],
   },
   Orcamentos: {
     chave: 'orcamentos',
     colunas: ['categoria', 'limite'],
+    datas: [],
+    moedas: ['limite'],
+    numeros: [],
+  },
+  Cartoes: {
+    chave: 'cartoes',
+    colunas: ['banco', 'limite'],
     datas: [],
     moedas: ['limite'],
     numeros: [],
@@ -54,13 +66,13 @@ function doGet(e) {
 
   if (p.acao === 'pull') {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const r = { ok: true };
+    const r = { ok: true, versao: VERSAO };
     Object.keys(ESTRUTURA).forEach(function (aba) {
       r[ESTRUTURA[aba].chave] = ler_(ss, aba);
     });
     return resposta_(r);
   }
-  return resposta_({ ok: true, mensagem: 'API Minhas Finanças ativa' });
+  return resposta_({ ok: true, versao: VERSAO, mensagem: 'API Saldo ativa' });
 }
 
 function doPost(e) {

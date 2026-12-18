@@ -21,6 +21,7 @@ class _LancamentosTelaState extends State<LancamentosTela> {
   String _busca = '';
   int _filtro = 0; // 0 todos, 1 entradas, 2 saídas
   String? _categoria;
+  String? _conta; // ex.: "Itaú Crédito"
 
   Future<void> _escolherCategoria(List<String> cats) async {
     if (_categoria != null) {
@@ -49,6 +50,33 @@ class _LancamentosTelaState extends State<LancamentosTela> {
     if (c != null) setState(() => _categoria = c);
   }
 
+  Future<void> _escolherConta(List<String> contas) async {
+    if (_conta != null) {
+      setState(() => _conta = null);
+      return;
+    }
+    final c = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+          children: [
+            for (final conta in contas)
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: SeloBanco(conta.split(' ').first, tamanho: 32),
+                title: Text(conta),
+                onTap: () => Navigator.pop(c, conta),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (c != null) setState(() => _conta = c);
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = context.watch<AppEstado>();
@@ -58,6 +86,7 @@ class _LancamentosTelaState extends State<LancamentosTela> {
       if (_filtro == 1 && !t.entrada) return false;
       if (_filtro == 2 && t.entrada) return false;
       if (_categoria != null && t.categoria != _categoria) return false;
+      if (_conta != null && t.conta != _conta) return false;
       if (buscaNorm.isNotEmpty &&
           !normalizar('${t.descricao} ${t.categoria} ${t.conta}').contains(buscaNorm)) {
         return false;
@@ -67,6 +96,7 @@ class _LancamentosTelaState extends State<LancamentosTela> {
     final totEnt = lista.where((t) => t.entrada).fold(0.0, (s, t) => s + t.valor);
     final totSai = lista.where((t) => !t.entrada).fold(0.0, (s, t) => s - t.valor);
     final catsDoMes = doMes.map((t) => t.categoria).toSet().toList()..sort();
+    final contasDoMes = doMes.map((t) => t.conta).where((c) => c.isNotEmpty).toSet().toList()..sort();
 
     // Agrupa por dia (a lista já vem do mais recente para o mais antigo).
     final dias = <String, List<Transacao>>{};
@@ -126,6 +156,16 @@ class _LancamentosTelaState extends State<LancamentosTela> {
                       label: Text(_categoria ?? 'Categoria'),
                       selected: _categoria != null,
                       onSelected: (_) => _escolherCategoria(catsDoMes),
+                    ),
+                  if (contasDoMes.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: FilterChip(
+                        avatar: Icon(_conta == null ? Lucide.creditCard : Lucide.x, size: 15),
+                        label: Text(_conta ?? 'Conta'),
+                        selected: _conta != null,
+                        onSelected: (_) => _escolherConta(contasDoMes),
+                      ),
                     ),
                 ],
               ),
@@ -237,7 +277,7 @@ class _ItemTransacao extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    [t.categoria, if (t.conta.isNotEmpty) t.conta].join(' · '),
+                    [t.categoria, if (t.conta.isNotEmpty) t.conta, if (t.parcelada) 'parcela ${t.parcelaTexto}'].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall,

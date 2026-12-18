@@ -5,22 +5,28 @@ import 'package:xml/xml.dart';
 
 import '../modelos.dart';
 import '../util/formatos.dart';
+import 'bancos.dart';
 import 'categorizador.dart';
+import 'classificador.dart';
 
 class ResultadoImportacao {
   final List<Transacao> transacoes;
   final String banco;
-  final String conta;
+  final bool cartao; // arquivo é fatura de cartão de crédito
   final String formato;
   final int ignoradas;
+
+  /// TRNTYPE do OFX por id de lançamento.
+  final Map<String, String?> tipos;
 
   ResultadoImportacao({
     required this.transacoes,
     required this.banco,
-    required this.conta,
     required this.formato,
+    this.cartao = false,
     this.ignoradas = 0,
-  });
+    Map<String, String?>? tipos,
+  }) : tipos = tipos ?? const {};
 
   DateTime? get inicio => transacoes.isEmpty
       ? null
@@ -99,12 +105,10 @@ class Importador {
   static String nomeBanco(String? bankId, String? org, String textoCompleto) {
     final cod = int.tryParse((bankId ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
     if (cod != null && _codigosBancos.containsKey(cod)) return _codigosBancos[cod]!;
-    final t = normalizar('${org ?? ''} ${textoCompleto.length > 600 ? textoCompleto.substring(0, 600) : textoCompleto}');
-    if (t.contains('nubank') || t.contains('nu pagamentos')) return 'Nubank';
-    if (t.contains('santander')) return 'Santander';
-    if (t.contains('itau')) return 'Itaú';
-    if (t.contains('inter')) return 'Inter';
-    return (org != null && org.isNotEmpty) ? org : 'Banco';
+    final cab = textoCompleto.length > 600 ? textoCompleto.substring(0, 600) : textoCompleto;
+    final achado = detectarBanco('${org ?? ''} $cab');
+    if (achado != null) return achado;
+    return (org != null && org.isNotEmpty) ? org : 'Outro';
   }
 
   static ResultadoImportacao lerOfx(String t, List<Regra> regras) {
@@ -119,6 +123,7 @@ class Importador {
     // Funciona com e sem a tag de fechamento </STMTTRN> (OFX SGML mal formado).
     final partes = t.split(RegExp('<STMTTRN>', caseSensitive: false)).skip(1);
     final lista = <Transacao>[];
+    final tipos = <String, String?>{};
     var ignoradas = 0;
     for (var bloco in partes) {
       final fim = RegExp('</STMTTRN>|</BANKTRANLIST>|<STMTTRN>', caseSensitive: false).firstMatch(bloco);
@@ -142,18 +147,26 @@ class Importador {
       final id = fitid != null
           ? 'ofx-$slug-$fitid'
           : 'ofx-$slug-${dataIso(data)}-${valor.toStringAsFixed(2)}-${desc.hashCode}';
-      lista.add(Transacao(
+      final tipoOfx = _tag(bloco, 'TRNTYPE');
+      final tr = Transacao(
         id: id,
         data: data,
         descricao: desc,
         valor: valor,
         categoria: Categorizador.categorizar(desc, valor, regras),
-        conta: conta,
         origem: 'ofx',
-      ));
+      );
+      classificar(tr, banco: banco, cartao: cartao, tipoOfx: tipoOfx);
+      lista.add(tr);
+      tipos[id] = tipoOfx;
     }
     return ResultadoImportacao(
-        transacoes: lista, banco: banco, conta: conta, formato: 'OFX', ignoradas: ignoradas);
+        transacoes: lista,
+        banco: banco,
+        cartao: cartao,
+        formato: 'OFX',
+        ignoradas: ignoradas,
+        tipos: tipos);
   }
 
   // ---------------------------------------------------------------- CSV
@@ -201,8 +214,10 @@ class Importador {
     int col(bool Function(String c) f) => cab.indexWhere(f);
     final iData = col((c) => c.startsWith('data') || c == 'date');
     final iValor = col((c) => c.startsWith('valor') || c == 'amount');
-    final iDescr = col((c) => c.contains('descri') || c == 'title' || c == 'titulo');
+    final iDescr = col((c) =>
+        c.contains('descri') || c == 'title' || c == 'titulo' || c == 'lancamento' || c == 'estabelecimento');
     final iHist = col((c) => c.contains('histor'));
+    final iTipo = col((c) => c == 'tipo' || c == 'parcela' || c == 'parcelas');
     final iId = col((c) => c.startsWith('identificador') || c == 'id');
     if (iData < 0 || iValor < 0) {
       throw const FormatException('CSV sem colunas de Data e Valor reconhecíveis.');
@@ -211,18 +226,16 @@ class Importador {
     final nubankCartao = cab.contains('title') && cab.contains('amount');
 
     final nomeNorm = normalizar(nomeArquivo);
-    var banco = 'Banco';
-    if (nubankCartao || nomeNorm.contains('nubank') || cab.contains('identificador')) {
-      banco = 'Nubank';
-    } else if (nomeNorm.contains('inter') || cab.any((c) => c.contains('data lancamento'))) {
-      banco = 'Inter';
-    } else if (nomeNorm.contains('itau')) {
-      banco = 'Itaú';
-    } else if (nomeNorm.contains('santander')) {
-      banco = 'Santander';
-    }
-    final conta = nubankCartao ? '$banco Cartão' : banco;
-    final slug = normalizar(conta).replaceAll(RegExp('[^a-z0-9]'), '');
+    final prefacio = linhas.take(iCab).join(' ');
+    final cartao = nubankCartao ||
+        RegExp(r'fatura|cartao|credito').hasMatch(nomeNorm) ||
+        RegExp(r'fatura|cartao|limite').hasMatch(normalizar(prefacio));
+    var banco = nubankCartao || cab.contains('identificador')
+        ? 'Nubank'
+        : (detectarBanco(nomeArquivo) ?? detectarBanco(prefacio));
+    if (banco == null && cab.any((c) => c.contains('data lancamento'))) banco = 'Inter';
+    banco ??= detectarBanco(t.length > 1500 ? t.substring(0, 1500) : t) ?? 'Outro';
+    final slug = normalizar(cartao ? '$banco cartao' : banco).replaceAll(RegExp('[^a-z0-9]'), '');
 
     final lista = <Transacao>[];
     var ignoradas = 0;
@@ -236,24 +249,46 @@ class Importador {
         continue;
       }
       if (nubankCartao) valor = -valor;
-      final partesDesc = [campo(iHist), campo(iDescr)].where((s) => s.isNotEmpty).toList();
+      final tipoCol = campo(iTipo);
+      final partesDesc = [
+        campo(iHist),
+        campo(iDescr),
+        if (RegExp(r'parcel', caseSensitive: false).hasMatch(tipoCol)) tipoCol,
+      ].where((s) => s.isNotEmpty).toList();
       final desc = partesDesc.isEmpty ? 'Sem descrição' : partesDesc.join(' - ');
       final ident = campo(iId);
       final id = ident.isNotEmpty
           ? 'csv-$slug-$ident'
           : 'csv-$slug-${dataIso(data)}-${valor.toStringAsFixed(2)}-${desc.hashCode}';
-      lista.add(Transacao(
+      final tr = Transacao(
         id: id,
         data: data,
         descricao: desc,
         valor: valor,
         categoria: Categorizador.categorizar(desc, valor, regras),
-        conta: conta,
         origem: 'csv',
-      ));
+      );
+      lista.add(tr);
+    }
+    // Fatura de cartão: compras são a maioria. Se vierem positivas, inverte tudo.
+    if (cartao && !nubankCartao) {
+      final pos = lista.where((x) => x.valor > 0).length;
+      if (pos > lista.length - pos) {
+        for (final x in lista) {
+          x.valor = -x.valor;
+          x.categoria = Categorizador.categorizar(x.descricao, x.valor, regras);
+        }
+      }
+    }
+    for (final x in lista) {
+      classificar(x, banco: banco, cartao: cartao);
     }
     return ResultadoImportacao(
-        transacoes: lista, banco: banco, conta: conta, formato: 'CSV', ignoradas: ignoradas);
+        transacoes: lista,
+        banco: banco,
+        cartao: cartao,
+        formato: 'CSV',
+        ignoradas: ignoradas);
   }
 
   // ---------------------------------------------------------------- XML genérico
@@ -292,17 +327,18 @@ class Importador {
       final desc = achar((n) =>
               n.contains('descri') || n.contains('histor') || n.contains('memo') || n == 'name' || n == 'nome') ??
           'Sem descrição';
-      lista.add(Transacao(
+      final tr = Transacao(
         id: 'xml-${dataIso(data)}-${valor.toStringAsFixed(2)}-${desc.hashCode}-${lista.length}',
         data: data,
         descricao: desc,
         valor: valor,
         categoria: Categorizador.categorizar(desc, valor, regras),
-        conta: 'Banco',
         origem: 'xml',
-      ));
+      );
+      classificar(tr, banco: 'Outro');
+      lista.add(tr);
     }
     return ResultadoImportacao(
-        transacoes: lista, banco: 'Banco', conta: 'Banco', formato: 'XML', ignoradas: ignoradas);
+        transacoes: lista, banco: 'Outro', formato: 'XML', ignoradas: ignoradas);
   }
 }

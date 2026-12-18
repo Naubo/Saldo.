@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../estado.dart';
+import '../servicos/bancos.dart';
 import '../tema/icones.dart';
 import '../tema/saldo_tema.dart';
 import '../util/formatos.dart';
@@ -619,6 +620,120 @@ class IconeMenu extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Icon(icone, size: 19, color: alerta ? SaldoCores.alerta : SaldoCores.primaria),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ banco e tipo
+
+/// Selo quadrado com as iniciais do banco, na cor da marca.
+class SeloBanco extends StatelessWidget {
+  final String banco;
+  final double tamanho;
+  const SeloBanco(this.banco, {super.key, this.tamanho = 36});
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = corBanco(banco);
+    return Container(
+      width: tamanho,
+      height: tamanho,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(tamanho * 0.32),
+      ),
+      child: Text(
+        iniciaisBanco(banco),
+        style: TextStyle(fontSize: tamanho * 0.33, fontWeight: FontWeight.w700, color: cor, letterSpacing: 0.2),
+      ),
+    );
+  }
+}
+
+/// Escolha de banco + tipo (Itaú · Crédito / Pix / Débito...).
+class SeletorConta extends StatelessWidget {
+  final String banco;
+  final String meio;
+  final ValueChanged<String> aoMudarBanco;
+  final ValueChanged<String>? aoMudarMeio; // null = não mostra os tipos
+  const SeletorConta({
+    super.key,
+    required this.banco,
+    required this.meio,
+    required this.aoMudarBanco,
+    this.aoMudarMeio,
+  });
+
+  Future<void> _outro(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final nome = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Outro banco'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Nome do banco'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('Usar')),
+        ],
+      ),
+    );
+    if (nome != null && nome.isNotEmpty) aoMudarBanco(nome);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bancos = context.read<AppEstado>().bancosUsados();
+    if (banco.isNotEmpty && !bancos.contains(banco)) bancos.insert(0, banco);
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Banco', style: t.labelMedium),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final b in bancos)
+              ChoiceChip(
+                selected: b == banco,
+                label: Text(b),
+                avatar: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: corBanco(b), shape: BoxShape.circle),
+                ),
+                showCheckmark: false,
+                onSelected: (_) => aoMudarBanco(b),
+              ),
+            ActionChip(label: const Text('Outro…'), onPressed: () => _outro(context)),
+          ],
+        ),
+        if (aoMudarMeio != null) ...[
+          const SizedBox(height: 14),
+          Text('Tipo de transação', style: t.labelMedium),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final m in meios)
+                ChoiceChip(
+                  selected: m == meio,
+                  label: Text(m),
+                  showCheckmark: false,
+                  onSelected: (_) => aoMudarMeio!(m),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

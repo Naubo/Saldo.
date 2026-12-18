@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../estado.dart';
 import '../modelos.dart';
 import '../servicos/categorizador.dart';
+import '../servicos/classificador.dart';
 import '../util/formatos.dart';
 import '../tema/icones.dart';
 import '../tema/saldo_tema.dart';
@@ -21,7 +22,8 @@ class _TransacaoFormState extends State<TransacaoForm> {
   final _form = GlobalKey<FormState>();
   final _valor = TextEditingController();
   final _desc = TextEditingController();
-  final _conta = TextEditingController();
+  final _parcAtual = TextEditingController(text: '1');
+  final _parcTotal = TextEditingController(text: '2');
   final _obs = TextEditingController();
   final _palavra = TextEditingController();
   late bool _entrada;
@@ -29,6 +31,9 @@ class _TransacaoFormState extends State<TransacaoForm> {
   late String _categoria;
   bool _categoriaEscolhida = false;
   bool _lembrar = false;
+  String _banco = '';
+  String _meio = 'Outro';
+  bool _parcelada = false;
 
   @override
   void initState() {
@@ -41,7 +46,13 @@ class _TransacaoFormState extends State<TransacaoForm> {
       _categoriaEscolhida = true;
       _valor.text = fmtNumero(t.valor.abs());
       _desc.text = t.descricao;
-      _conta.text = t.conta;
+      _banco = t.banco;
+      _meio = t.meio.isEmpty ? 'Outro' : t.meio;
+      if (t.parcelada) {
+        _parcelada = true;
+        _parcAtual.text = '${t.parcelaNum}';
+        _parcTotal.text = '${t.parcelaTotal}';
+      }
       _obs.text = t.obs;
     } else {
       final e = context.read<AppEstado>();
@@ -55,7 +66,7 @@ class _TransacaoFormState extends State<TransacaoForm> {
 
   @override
   void dispose() {
-    for (final c in [_valor, _desc, _conta, _obs, _palavra]) {
+    for (final c in [_valor, _desc, _parcAtual, _parcTotal, _obs, _palavra]) {
       c.dispose();
     }
     super.dispose();
@@ -74,16 +85,33 @@ class _TransacaoFormState extends State<TransacaoForm> {
       descricao: _desc.text.trim(),
       valor: _entrada ? v : -v,
       categoria: _categoria,
-      conta: _conta.text.trim(),
+      banco: _banco,
+      meio: (_banco.isEmpty && _meio == 'Outro') ? '' : _meio,
       origem: o?.origem ?? 'manual',
       obs: _obs.text.trim(),
     );
-    e.salvarTransacao(t);
+    final temParcela = _parcelada && !_entrada;
+    if (temParcela) {
+      t.parcelaNum = int.parse(_parcAtual.text.trim());
+      t.parcelaTotal = int.parse(_parcTotal.text.trim());
+      final base = detectarParcela(t.descricao)?.base ?? t.descricao;
+      t.grupo = montarGrupo(base, t.parcelaTotal, t.banco, t.valor);
+    }
+    e.salvarTransacao(t, projetar: temParcela);
     if (_mudouCategoria && _lembrar && _palavra.text.trim().isNotEmpty) {
       final n = e.aprenderRegra(_palavra.text, _categoria);
       if (n > 0) avisar(context, 'Regra criada e aplicada a mais $n lançamento(s).');
     }
     Navigator.pop(context);
+  }
+
+  String? _validaParcela(String? v) {
+    final a = int.tryParse(_parcAtual.text.trim());
+    final t = int.tryParse(_parcTotal.text.trim());
+    if (a == null || t == null) return 'Número inválido';
+    if (t < 2 || t > 60) return 'Entre 2 e 60';
+    if (a < 1 || a > t) return 'Parcela inválida';
+    return null;
   }
 
   Future<void> _excluir() async {
@@ -201,13 +229,47 @@ class _TransacaoFormState extends State<TransacaoForm> {
                 ),
             ],
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _conta,
-              decoration: const InputDecoration(
-                labelText: 'Conta (opcional)',
-                hintText: 'Nubank, Inter, Dinheiro...',
-              ),
+            const SizedBox(height: 8),
+            SeletorConta(
+              banco: _banco,
+              meio: _meio,
+              aoMudarBanco: (b) => setState(() => _banco = b),
+              aoMudarMeio: (m) => setState(() => _meio = m),
             ),
+            if (!_entrada) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Compra parcelada'),
+                subtitle: const Text('As parcelas restantes vão para os meses seguintes em "Previsto".'),
+                value: _parcelada,
+                onChanged: (v) => setState(() => _parcelada = v),
+              ),
+              if (_parcelada)
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _parcAtual,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Parcela atual'),
+                        validator: _validaParcela,
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('de'),
+                    ),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _parcTotal,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Total de parcelas'),
+                        validator: _validaParcela,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
             const SizedBox(height: 12),
             TextFormField(
               controller: _obs,

@@ -32,7 +32,10 @@ void main() {
 
   test('OFX XML do cartão Nubank', () {
     final r = abrir('nubank_cartao_exemplo.ofx');
-    expect(r.conta, 'Nubank Cartão');
+    expect(r.banco, 'Nubank');
+    expect(r.cartao, isTrue);
+    expect(r.transacoes.every((t) => t.meio == 'Crédito'), isTrue);
+    expect(r.transacoes.first.conta, 'Nubank Crédito');
     expect(r.transacoes.length, 3);
     expect(r.transacoes.firstWhere((t) => t.valor == 800).categoria, 'Pagamento de fatura');
     expect(r.transacoes.firstWhere((t) => t.valor == -210.35).categoria, 'Mercado');
@@ -51,5 +54,17 @@ void main() {
     expect(r.transacoes.length, 3);
     expect(r.transacoes.firstWhere((t) => t.valor == 1234.56).descricao, 'Pix recebido - Cliente');
     expect(r.transacoes.firstWhere((t) => t.valor == -23.45).categoria, 'Transporte');
+  });
+
+  test('Fatura do Itaú em CSV: banco, crédito, sinais e parcelas', () {
+    final r = abrir('itau_fatura_exemplo.csv');
+    expect(r.banco, 'Itaú');
+    expect(r.cartao, isTrue);
+    expect(r.transacoes.every((t) => t.valor < 0 && t.conta == 'Itaú Crédito'), isTrue);
+    final ml = r.transacoes.firstWhere((t) => t.descricao.contains('MERCADO LIVRE'));
+    expect((ml.parcelaNum, ml.parcelaTotal), (3, 10));
+    final loja = r.transacoes.firstWhere((t) => t.descricao.contains('XPTO'));
+    expect((loja.parcelaNum, loja.parcelaTotal), (3, 10));
+    expect(r.transacoes.firstWhere((t) => t.descricao.contains('IFOOD')).parcelada, isFalse);
   });
 }

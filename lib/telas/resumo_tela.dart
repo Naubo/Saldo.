@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../estado.dart';
+import '../servicos/bancos.dart';
 import '../tema/icones.dart';
 import '../tema/saldo_tema.dart';
 import '../util/formatos.dart';
@@ -64,6 +65,7 @@ class ResumoTela extends StatelessWidget {
               projecao: temPrevisto ? saldo + prev.aReceber - prev.aPagar : null,
             ),
             if (temPrevisto) _CartaoPrevisto(prev),
+            const _SecaoCartoes(),
             if (alertas.isNotEmpty) ...[
               const TituloSecao('Atenção ao orçamento'),
               for (final a in alertas) _CartaoAlerta(a),
@@ -174,6 +176,175 @@ class _Indicador extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ cartões
+
+Future<void> _editarLimite(BuildContext context, String banco) async {
+  final e = context.read<AppEstado>();
+  final v = await pedirValor(
+    context,
+    'Limite do $banco Crédito',
+    inicial: e.limitesCartao[banco],
+    ajuda: 'Digite 0 para remover o limite',
+  );
+  if (v != null) e.definirLimite(banco, v);
+}
+
+Future<void> _adicionarCartao(BuildContext context) async {
+  var banco = '';
+  final escolhido = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setSt) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Novo cartão de crédito', style: Theme.of(c).textTheme.titleMedium),
+              const SizedBox(height: 14),
+              SeletorConta(banco: banco, meio: '', aoMudarBanco: (b) => setSt(() => banco = b)),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: banco.isEmpty ? null : () => Navigator.pop(c, banco),
+                  child: const Text('Definir limite'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  if (escolhido != null && context.mounted) await _editarLimite(context, escolhido);
+}
+
+class _SecaoCartoes extends StatelessWidget {
+  const _SecaoCartoes();
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<AppEstado>();
+    final cartoes = e.cartoes();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TituloSecao(
+          'Cartões de crédito',
+          acao: TextButton.icon(
+            onPressed: () => _adicionarCartao(context),
+            icon: const Icon(Lucide.plus, size: 16),
+            label: const Text('Cartão'),
+          ),
+        ),
+        if (cartoes.isEmpty)
+          const SaldoCard(
+            child: Vazio(
+              Lucide.creditCard,
+              'Importe uma fatura ou extrato com compras no crédito, ou toque em "+ Cartão" para cadastrar o limite.',
+            ),
+          )
+        else ...[
+          for (final b in cartoes) _CartaoCredito(banco: b),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+            child: Text(
+              'Usado = compras no crédito do mês + parcelas futuras já identificadas. Toque no cartão para ajustar o limite.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CartaoCredito extends StatelessWidget {
+  final String banco;
+  const _CartaoCredito({required this.banco});
+
+  @override
+  Widget build(BuildContext context) {
+    final e = context.watch<AppEstado>();
+    final t = Theme.of(context).textTheme;
+    final cor = corBanco(banco);
+    final limite = e.limitesCartao[banco] ?? 0;
+    final compras = e.compraCreditoMes(banco);
+    final futuras = e.parcelasFuturas(banco);
+    final usado = compras + futuras;
+    final disponivel = limite - usado;
+    final estourou = limite > 0 && usado > limite;
+    final corBarra = estourou ? SaldoCores.alerta : cor;
+
+    return SaldoCard(
+      onTap: () => _editarLimite(context, banco),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SeloBanco(banco),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$banco Crédito', style: t.titleSmall),
+                    Text(
+                      estourou ? 'Acima do limite' : (limite > 0 ? 'Limite ${fmtMoeda(limite)}' : 'Limite não definido'),
+                      style: t.bodySmall?.copyWith(color: estourou ? SaldoCores.alerta : null),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Valor(usado, tamanho: 16, peso: FontWeight.w700),
+                  Text('usado', style: t.bodySmall),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (limite > 0) ...[
+            BarraProgresso(usado / limite, cor: corBarra),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text('Disponível', style: t.bodySmall),
+                const Spacer(),
+                Valor(disponivel, tamanho: 14, peso: FontWeight.w600, cor: estourou ? SaldoCores.alerta : cor),
+              ],
+            ),
+          ] else
+            Row(
+              children: [
+                Icon(Lucide.pencil, size: 14, color: cor),
+                const SizedBox(width: 6),
+                Text('Definir limite', style: t.labelLarge?.copyWith(color: cor)),
+              ],
+            ),
+          if (futuras > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text('Parcelas futuras', style: t.bodySmall),
+                const Spacer(),
+                Valor(futuras, tamanho: 13, cor: SaldoCores.textoSecundario),
+              ],
+            ),
+          ],
         ],
       ),
     );

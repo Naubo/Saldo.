@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'modelos.dart';
+import 'servicos/bancos.dart';
 import 'servicos/categorizador.dart';
+import 'servicos/classificador.dart';
 import 'servicos/planilha_sync.dart';
 import 'util/formatos.dart';
 
@@ -23,6 +25,8 @@ class AppEstado extends ChangeNotifier {
   List<Transacao> transacoes = [];
   List<Previsto> previstos = [];
   Map<String, double> orcamentos = {};
+  /// Limite do cartão de crédito por banco ("Itaú" → 5000).
+  Map<String, double> limitesCartao = {};
   List<Meta> metas = [];
   List<Categoria> categorias = Categoria.padrao();
   List<Regra> regras = Regra.padrao();
@@ -83,6 +87,7 @@ class AppEstado extends ChangeNotifier {
         'transacoes': transacoes.map((t) => t.toJson()).toList(),
         'previstos': previstos.map((p) => p.toJson()).toList(),
         'orcamentos': orcamentos,
+        'limitesCartao': limitesCartao,
         'metas': metas.map((m) => m.toJson()).toList(),
         'categorias': categorias.map((c) => c.toJson()).toList(),
         'regras': regras.map((r) => r.toJson()).toList(),
@@ -111,6 +116,10 @@ class AppEstado extends ChangeNotifier {
     orcamentos = {
       for (final e in ((j['orcamentos'] as Map?) ?? const {}).entries)
         e.key.toString(): (e.value as num).toDouble(),
+    };
+    limitesCartao = {
+      for (final e in ((j['limitesCartao'] as Map?) ?? const {}).entries)
+        if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
     };
     planilhaUrl = (j['planilhaUrl'] ?? '').toString();
     planilhaToken = (j['planilhaToken'] ?? '').toString();
@@ -201,13 +210,14 @@ class AppEstado extends ChangeNotifier {
 
   // ------------------------------------------------------------ transações
 
-  void salvarTransacao(Transacao t) {
+  void salvarTransacao(Transacao t, {bool projetar = true}) {
     final i = transacoes.indexWhere((x) => x.id == t.id);
     if (i >= 0) {
       transacoes[i] = t;
     } else {
       transacoes.add(t);
     }
+    _conciliarParcelas(t, projetar);
     alterou();
   }
 
@@ -239,18 +249,63 @@ class AppEstado extends ChangeNotifier {
     }).toList();
   }
 
-  int adicionarImportados(List<Transacao> lista) {
+  int adicionarImportados(List<Transacao> lista, {bool projetar = true}) {
     final ids = transacoes.map((t) => t.id).toSet();
     var n = 0;
     for (final t in lista) {
       if (ids.add(t.id)) {
         transacoes.add(t);
+        _conciliarParcelas(t, projetar);
         n++;
       }
     }
     _garantirCategorias(lista.map((t) => t.categoria));
     alterou();
     return n;
+  }
+
+  /// Quantas parcelas futuras seriam criadas para essas compras (para a prévia).
+  int contarParcelasFuturas(Iterable<Transacao> lista) {
+    var n = 0;
+    final vistos = <String>{};
+    for (final t in lista) {
+      if (!t.parcelada || t.valor >= 0) continue;
+      for (var i = t.parcelaNum + 1; i <= t.parcelaTotal; i++) {
+        if (vistos.add('${t.grupo}#$i') && !_jaExisteParcela(t.grupo, i)) n++;
+      }
+    }
+    return n;
+  }
+
+  bool _jaExisteParcela(String grupo, int num) =>
+      transacoes.any((x) => x.grupo == grupo && x.parcelaNum == num) ||
+      previstos.any((x) => x.grupo == grupo && x.parcelaNum == num);
+
+  /// Compra parcelada: apaga previstos das parcelas já lançadas e cria as
+  /// parcelas que faltam nos meses seguintes.
+  void _conciliarParcelas(Transacao t, bool projetar) {
+    if (!t.parcelada || t.grupo.isEmpty) return;
+    previstos.removeWhere((p) => p.grupo == t.grupo && p.parcelaNum <= t.parcelaNum);
+    if (!projetar || t.valor >= 0) return;
+    final base = descricaoBase(t);
+    for (var i = t.parcelaNum + 1; i <= t.parcelaTotal; i++) {
+      if (_jaExisteParcela(t.grupo, i)) continue;
+      final alvo = DateTime(t.data.year, t.data.month + (i - t.parcelaNum));
+      previstos.add(Previsto(
+        id: 'parc-${t.grupo}-$i',
+        descricao: base,
+        valor: t.valor,
+        categoria: t.categoria,
+        dia: t.data.day > 28 ? 28 : t.data.day,
+        recorrente: false,
+        mes: chaveMes(alvo),
+        banco: t.banco,
+        meio: t.meio,
+        parcelaNum: i,
+        parcelaTotal: t.parcelaTotal,
+        grupo: t.grupo,
+      ));
+    }
   }
 
   /// Cria uma regra e aplica aos lançamentos parecidos.
@@ -299,6 +354,17 @@ class AppEstado extends ChangeNotifier {
     alterou();
   }
 
+  /// Remove esta parcela e (opcionalmente) as seguintes da mesma compra.
+  void removerParcelas(Previsto p, {required bool aPartirDesta}) {
+    if (p.grupo.isEmpty) {
+      removerPrevisto(p.id);
+      return;
+    }
+    previstos.removeWhere((x) =>
+        x.id == p.id || (aPartirDesta && x.grupo == p.grupo && x.parcelaNum >= p.parcelaNum));
+    alterou();
+  }
+
   void removerPrevisto(String id) {
     previstos.removeWhere((p) => p.id == id);
     alterou();
@@ -317,6 +383,51 @@ class AppEstado extends ChangeNotifier {
   void alternarPago(Previsto p) {
     if (!p.mesesPagos.remove(chave)) p.mesesPagos.add(chave);
     alterou();
+  }
+
+  // ------------------------------------------------------------ cartões de crédito
+
+  /// Bancos que têm cartão de crédito identificado (ou limite cadastrado).
+  List<String> cartoes() {
+    final r = <String>{
+      for (final t in transacoes)
+        if (t.credito && t.banco.isNotEmpty) t.banco,
+      for (final p in previstos)
+        if (p.credito && p.banco.isNotEmpty) p.banco,
+      ...limitesCartao.keys,
+    };
+    return r.toList()..sort();
+  }
+
+  /// Compras no crédito do mês selecionado (positivo = gasto).
+  double compraCreditoMes(String banco) => doMes()
+      .where((t) => t.credito && t.banco == banco && contaNoResumo(t))
+      .fold(0.0, (s, t) => s - t.valor);
+
+  /// Parcelas já previstas para este mês em diante (ainda vão ser cobradas).
+  double parcelasFuturas(String banco) => previstos
+      .where((p) => p.credito && p.banco == banco && p.parcelada && p.valor < 0 && p.mes.compareTo(chave) >= 0)
+      .fold(0.0, (s, p) => s - p.valor);
+
+  double usadoCartao(String banco) => compraCreditoMes(banco) + parcelasFuturas(banco);
+
+  void definirLimite(String banco, double? limite) {
+    if (limite == null || limite <= 0) {
+      limitesCartao.remove(banco);
+    } else {
+      limitesCartao[banco] = limite;
+    }
+    alterou();
+  }
+
+  List<String> bancosUsados() {
+    final r = <String>{
+      ...bancosComuns,
+      for (final t in transacoes)
+        if (t.banco.isNotEmpty) t.banco,
+      ...limitesCartao.keys,
+    };
+    return r.toList();
   }
 
   // ------------------------------------------------------------ orçamento e metas
@@ -402,6 +513,9 @@ class AppEstado extends ChangeNotifier {
           for (final e in orcamentos.entries) {'categoria': e.key, 'limite': e.value},
         ],
         'metas': metas.map((m) => m.paraPlanilha()).toList(),
+        'cartoes': [
+          for (final e in limitesCartao.entries) {'banco': e.key, 'limite': e.value},
+        ],
       };
 
   Future<String> sincronizar() async {
@@ -442,6 +556,13 @@ class AppEstado extends ChangeNotifier {
                 ? (o['limite'] as num).toDouble()
                 : (parseValor(o['limite'].toString()) ?? 0),
       };
+      limitesCartao = {
+        for (final o in lista('cartoes'))
+          if ((o['banco'] ?? '').toString().isNotEmpty)
+            o['banco'].toString(): (o['limite'] is num)
+                ? (o['limite'] as num).toDouble()
+                : (parseValor(o['limite'].toString()) ?? 0),
+      }..removeWhere((_, v) => v <= 0);
       _garantirCategorias([
         ...transacoes.map((t) => t.categoria),
         ...previstos.map((p) => p.categoria),
@@ -461,6 +582,7 @@ class AppEstado extends ChangeNotifier {
     transacoes = [];
     previstos = [];
     orcamentos = {};
+    limitesCartao = {};
     metas = [];
     alterou(sync: false);
   }
