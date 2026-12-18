@@ -33,6 +33,13 @@ Conceito **fintech minimalista**: fundo off-white, cards brancos com borda discr
 - **Logotipo:** "saldo" em Inter Bold minúsculo + um ponto verde — o *ponto de equilíbrio* (`SaldoLogo`). O ícone do app usa o mesmo "s." sobre o verde da marca.
 - **Design system:** `lib/tema/saldo_tema.dart` (cores, tema dos componentes) e `lib/telas/comum.dart` (SaldoCard, Valor, MesSeletor, BarraProgresso, BotaoIcone, IconeCategoria…).
 
+## Banco, tipo de transação, parcelas e cartões
+
+- **Banco e tipo:** ao importar, o app lê o banco (OFX, nome do arquivo ou cabeçalho do CSV) e o tipo de cada linha: *Itaú Crédito, Itaú Pix, Itaú Débito*, Boleto, TED/DOC, Dinheiro. Na prévia da importação você pode trocar o banco do arquivo, marcar "é fatura de cartão" e tocar no tipo de qualquer linha.
+- **Parcelas:** descrições como `Parcela 3/10`, `3 de 10` ou `LOJA 03/10` (em compras no crédito) viram compras parceladas. As parcelas que faltam são criadas em **Previsto** nos meses seguintes. Ao importar a fatura do mês seguinte, a parcela prevista é substituída pela real.
+- **Cartões:** na tela **Início**, cada banco com compras no crédito ganha um cartão com a cor do banco. Toque nele (ou em "+ Cartão") para definir o limite. *Usado = compras no crédito do mês + parcelas futuras já identificadas.*
+- **Planilha:** o `apps_script/Code.gs` mudou (novas colunas e aba `Cartoes`). Cole o código novo e publique uma **nova versão** da implantação.
+
 ## 1. Rodar o app
 
 Pré-requisito: [Flutter](https://docs.flutter.dev/get-started/install) instalado (`flutter doctor` sem erros) e um celular Android com depuração USB ou um emulador.
