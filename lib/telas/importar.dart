@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../estado.dart';
+import '../modelos.dart';
 import '../servicos/bancos.dart';
 import '../servicos/categorizador.dart';
 import '../servicos/classificador.dart';
