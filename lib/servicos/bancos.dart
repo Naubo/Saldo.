@@ -49,7 +49,8 @@ String iniciaisBanco(String nome) {
 /// Detecta o banco a partir de um texto (nome do arquivo, cabeçalho, ORG...).
 /// Retorna null se não reconhecer.
 String? detectarBanco(String texto) {
-  final t = normalizar(texto);
+  // Underscores, pontos e hífens (nomes de arquivo) viram espaços para o \b funcionar.
+  final t = normalizar(texto).replaceAll(RegExp(r'[^a-z0-9]+'), ' ');
   bool tem(String p) => RegExp('\\b$p\\b').hasMatch(t);
   if (tem('nubank') || t.contains('nu pagamentos')) return 'Nubank';
   if (tem('santander')) return 'Santander';
