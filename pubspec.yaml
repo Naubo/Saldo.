@@ -27,6 +27,10 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.1
 
+# O "image" 4.11 exige uma versão do "archive" que não combina com o resto; fixamos uma versão estável.
+dependency_overrides:
+  image: 4.5.4
+
 flutter_launcher_icons:
   android: true
   ios: false
