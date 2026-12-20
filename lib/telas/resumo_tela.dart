@@ -10,6 +10,7 @@ import '../tema/icones.dart';
 import '../tema/saldo_tema.dart';
 import '../util/formatos.dart';
 import 'comum.dart';
+import 'exportar.dart';
 
 class ResumoTela extends StatelessWidget {
   const ResumoTela({super.key});
@@ -44,6 +45,12 @@ class ResumoTela extends StatelessWidget {
               children: [
                 const SaldoLogo(),
                 const Spacer(),
+                BotaoIcone(
+                  icone: Lucide.fileText,
+                  dica: 'Exportar relatório em PDF',
+                  onTap: () => abrirExportacao(context),
+                ),
+                const SizedBox(width: 8),
                 if (e.planilhaUrl.isNotEmpty)
                   BotaoIcone(
                     icone: e.erroSync == null ? Lucide.cloud : Lucide.cloudOff,

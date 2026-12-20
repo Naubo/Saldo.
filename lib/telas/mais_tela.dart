@@ -8,6 +8,7 @@ import '../util/formatos.dart';
 import '../tema/icones.dart';
 import '../tema/saldo_tema.dart';
 import 'comum.dart';
+import 'exportar.dart';
 import 'importar.dart';
 
 class MaisTela extends StatefulWidget {
@@ -136,6 +137,17 @@ class _MaisTelaState extends State<MaisTela> {
               subtitle: const Text('OFX, XML ou CSV — Nubank, Santander, Itaú, Inter e outros'),
               trailing: const Icon(Lucide.chevronRight, size: 18),
               onTap: () => importarArquivo(context),
+            ),
+          ),
+          const TituloSecao('Relatórios'),
+          SaldoCard(
+            padding: const EdgeInsets.all(4),
+            child: ListTile(
+              leading: const IconeMenu(Lucide.fileText),
+              title: const Text('Exportar relatório em PDF'),
+              subtitle: const Text('Escolha os meses · resumo, gráficos e lançamentos'),
+              trailing: const Icon(Lucide.chevronRight, size: 18),
+              onTap: () => abrirExportacao(context),
             ),
           ),
           TituloSecao('Google Planilhas',
